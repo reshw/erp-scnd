@@ -1,3 +1,6 @@
+// DB를 읽는 페이지 — 빌드 시점 결과가 정적으로 굳지 않도록 매 요청 렌더링한다.
+export const dynamic = 'force-dynamic'
+
 import { createAdminClient } from '@/lib/supabase/admin'
 import { receivableAccountName, RECEIVABLE_ACCOUNT_NAMES } from '@/lib/timetablePayments'
 import Link from 'next/link'
