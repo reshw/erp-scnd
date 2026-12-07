@@ -1,9 +1,18 @@
 name: Keep Supabase Alive
 
+# 두 가지를 살려둔다.
+# 1) Supabase 무료 플랜은 7일 무활동이면 일시정지 → 매일 DB 한 번 조회.
+# 2) GitHub는 60일간 push가 없으면 schedule 워크플로를 전부 disabled_inactivity로 끈다
+#    (26.11.30에 실제로 꺼져서 DB까지 멈췄음) → 매번 이 레포의 워크플로들을 API로 다시
+#    enable 해서 비활성 카운터를 리셋한다.
+
 on:
   schedule:
     - cron: '0 9 * * *'   # 매일 UTC 09:00 (KST 18:00)
   workflow_dispatch:
+
+permissions:
+  actions: write
 
 jobs:
   ping:
@@ -13,3 +22,13 @@ jobs:
         run: |
           curl -sf -X GET https://erp.scnd.kr/api/keepalive \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
+
+      - name: Re-enable scheduled workflows (reset 60-day inactivity timer)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wf in keepalive.yml loan-auto-post.yml timetable-payments-sync.yml; do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable" \
+              && echo "enabled $wf"
+          done
