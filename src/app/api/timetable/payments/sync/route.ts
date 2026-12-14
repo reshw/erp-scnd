@@ -129,14 +129,35 @@ export async function POST(req: NextRequest) {
   let postedCount = 0
   let skippedCount = 0
   let duplicateCount = 0
-  const failures: { external_id: string | null; error: string }[] = []
+  const failures: {
+    external_id: string | null
+    error: string
+    payment_group_id?: string | null
+    source?: string
+    method?: string | null
+    amount?: number
+    paid_at?: string | null
+  }[] = []
   let maxUpdatedAt = storedCursor
 
   for (const row of rows) {
     if (!maxUpdatedAt || row.updated_at > maxUpdatedAt) maxUpdatedAt = row.updated_at
 
     if (!row.external_id) {
-      failures.push({ external_id: null, error: 'external_id가 비어 있어 멱등 보장이 안 됩니다' })
+      // 테스트 결제는 어차피 전표 대상이 아니다. external_id 없이 들어온 테스트 행 하나가
+      // 커서를 영구히 막던 사고(2026-11-19~)를 막으려고 실패로 세지 않고 건너뛴다.
+      // (멱등 기록은 못 남기지만, 전표를 안 끊는 행이라 겹쳐 읽혀도 해가 없다.)
+      if (row.is_test) { skippedCount++; continue }
+      // 실결제인데 id가 없으면 멱등을 보장할 수 없어 실패 처리한다 — 원본에서 찾을 수 있게 식별 정보를 남긴다.
+      failures.push({
+        external_id: null,
+        payment_group_id: row.payment_group_id,
+        source: row.source,
+        method: row.method,
+        amount: row.amount,
+        paid_at: row.paid_at,
+        error: 'external_id가 비어 있어 멱등 보장이 안 됩니다',
+      })
       continue
     }
     if (alreadyPosted.has(row.external_id)) { duplicateCount++; continue }
