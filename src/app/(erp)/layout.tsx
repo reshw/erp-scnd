@@ -7,6 +7,7 @@ const NAV_GROUPS: { label: string; links: { href: string; label: string; highlig
       { href: '/journals', label: '현금출납' },
       { href: '/journals/batch', label: '일괄전표' },
       { href: '/assistant', label: 'AI 전표', highlight: true },
+      { href: '/receipts', label: '영수증 접수', highlight: true },
     ],
   },
   {

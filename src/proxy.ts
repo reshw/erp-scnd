@@ -41,6 +41,8 @@ export async function proxy(request: NextRequest) {
     path.startsWith('/staff/') ||
     path.startsWith('/login') ||
     path.startsWith('/api/auth') ||
+    // 영수증 접수 — 라우트 내부에서 본인 업로드분만 접근하도록 다시 검증한다.
+    path.startsWith('/api/receipts') ||
     // 본인 상신 대기열 취소 — 라우트 내부에서 소유권을 다시 검증하므로 여기선 통과만 시킨다.
     (path.startsWith('/api/journal-drafts/') && path.endsWith('/cancel'))
 

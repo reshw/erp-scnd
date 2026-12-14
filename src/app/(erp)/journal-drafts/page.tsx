@@ -66,7 +66,7 @@ export default async function JournalDraftsPage() {
                   <span className="text-gray-400 mx-2">·</span>
                   <span className="text-gray-600">{d.description ?? '(적요 없음)'}</span>
                   <span className="text-gray-400 mx-2">·</span>
-                  <span className="text-xs text-gray-400">{labelByRole[d.created_by_role] ?? '알 수 없음'}</span>
+                  <span className="text-xs text-gray-400">{labelByRole[d.created_by_role] ?? (d.created_by_role === 'receipt' ? '영수증 접수' : '알 수 없음')}</span>
                 </div>
                 <DraftActions draftId={d.id} />
               </div>
