@@ -4,6 +4,36 @@
 
 ---
 
+## 2026-10-19 대관료 정정(수정 발행 v2~) — 차액 전표 + 접수 응답에 금액·version 포함
+
+**계기:** timetable이 정산 문서를 발행본(`statement_snapshots`) 단위로 관리하게 바꾸고, 대관료는 발행=ERP 전송을
+합쳤다. 수정 발행(v2~)이 생기면 ERP가 첫 접수분(v1)만 유지해서 금액이 어긋나도 알 방법이 없었다.
+
+**결정(사용자 승인):**
+- **정정 = 차액 전표.** 기존 전표는 건드리지 않고 `새 금액 − 현재 반영 금액`만큼 증감 전표를 추가하고 원 전표와
+  `related_journals`로 양방향 연결. 감액이면 `지급임차료 취소 / 부가세대급금 환급 / 미지급금(매입) 반제처리(비용집행)`
+  라벨로 차변·대변이 뒤집힌다. 이미 지급(반제)된 달도 거절하지 않는다(증액=추가 지급, 감액=환급 청구).
+  차액이 0이면 전표 없이 버전만 올린다. 정정 전표 일자는 기본 정정 접수일(KST 오늘) — 귀속월 소급 수정 없음.
+- **API:** `POST /api/timetable/venue-fee/amend`(period, snapshot_id=멱등키, base_version=낙관적 잠금 → 불일치 409,
+  reason 필수, 새 금액). 기존 `POST/GET /api/timetable/venue-fee`는 하위호환으로 두고 `duplicate:true`·GET 응답에
+  접수 당시(현재 반영) 금액·version·snapshot_id·journal_no/date·`settled`·`ap_outstanding`·정정 이력을 **추가만** 했다.
+  POST는 선택 필드 `snapshot_id`/`version`/`kind`를 받는다(`kind`는 `rental_fee`만).
+- **`settled`는 거래처명 기준 근사치**: 이 period 이하 접수분(+정정 전표)의 미지급금(매입) 순대변 ≤ 같은 거래처의
+  그 밖 전표 차변 합이면 true. venue-fee 라인은 counterparty_id 없이 이름만 있어서 이름으로 묶는다.
+- **강사료는 pull(`payout-forecast`) 유지**: 지급·원천세 납부 시점에 ERP가 전표를 찍는 현재 방식을 바꾸지 않는다.
+  timetable이 발행된 달은 발행본 값을 주도록 이미 바꿨고, 응답의 `income_tax`/`local_tax`/`issued`는 추가 필드라 영향 없음.
+- **금액 비교는 timetable이 허용오차를 두고 한다**: 8월 대관료 ERP 수기 전표 #545(671,999)는 timetable 발행본(672,000)과
+  1원 차이, 8월 강사료 원천세는 ERP #551 5,775 / #561 납부 5,770으로 5원 차이가 남아 있다 — ERP는 정정하지 않음.
+
+**구현:** `supabase/migrations/030_venue_fee_amend.sql`(venue_fee_postings에 version/snapshot_id/금액/거래처 컬럼,
+`venue_fee_amendments` 이력 테이블 — 적용 완료, 기존 7·8·9월 접수분은 payload에서 backfill),
+`src/lib/timetable/venueFee.ts`, `src/app/api/timetable/venue-fee/route.ts`, `.../venue-fee/amend/route.ts`.
+테스트 period(2099-01)로 최초/중복/증액/감액/멱등/버전충돌/동일금액/없는 period를 실DB로 검증하고 전표 삭제로 정리함.
+(2026-10-19, timetable 협의 → _shared/inbox/_archive/erp/from-timetable__261019-settlement-doc-issue-flow.md,
+from-timetable__261019-settlement-doc-issue-flow-followup.md)
+
+---
+
 ## 2026-09-30 경남은행 마통(508... 아님, 207-0161-7285-00) 잔액 대사 — 11,640,147원 → 7,464원
 
 **결정일:** 2026-09-30
